@@ -1,6 +1,6 @@
 /**
  * Delivers terminal evaluation webhooks with optional HMAC authentication.
- * Webhook failures surface as events and must not undo a completed evaluation.
+ * Webhook failures surface as events, or on stderr when nobody listens, and must not undo a completed evaluation.
  */
 import type { Evaluation } from "../schema/evaluation.js";
 import type { EngineEvent } from "./types.js";
@@ -20,6 +20,9 @@ export async function deliverWebhook(ev: Evaluation, fetchImpl: typeof fetch, se
     const response = await fetchImpl(ev.webhook, { method: "POST", headers, body });
     if (!response.ok) throw new Error(`webhook returned HTTP ${response.status}`);
   } catch (error) {
-    onEvent?.({ type: "webhook.failed", evaluationId: ev.id, error: (error as Error).message });
+    const message = error instanceof Error ? error.message : String(error);
+    if (onEvent) onEvent({ type: "webhook.failed", evaluationId: ev.id, error: message });
+    // why: delivery is tried once, so without a listener this line is the only trace. The URL stays out: it may hold a token.
+    else console.error(`Webhook delivery failed for ${ev.id}: ${message.replaceAll(ev.webhook, "[webhook URL]")}`);
   }
 }

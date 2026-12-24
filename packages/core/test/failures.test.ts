@@ -36,3 +36,16 @@ it("rejects unsupported jobs and routes queue failures to onError", async () => 
   await queue.enqueue(job); await queue.drain();
   expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("unknown job type") }));
 });
+
+it.each(["network", "http"])("logs %s webhook failures when no event listener is given, without the webhook URL", async failure => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const engine = new Engine({ fetch: async url => {
+      if (failure === "network") throw new Error(`cannot reach ${String(url)}`);
+      return new Response("busy", { status: 503 });
+    } });
+    const result = await engine.evaluate({ rubric: { name: "Offline", criteria: [{ id: "a", name: "A", judge: { type: "benchmark", method: "regex", pattern: "hello" } }] }, subject: { inputs: [{ type: "text", text: "hello" }] }, webhook: "https://example.com/hook?token=private" });
+    expect(result.status).toBe("completed");
+    expect(log.mock.calls).toEqual([[`Webhook delivery failed for ${result.id}: ${failure === "network" ? "cannot reach [webhook URL]" : "webhook returned HTTP 503"}`]]);
+  } finally { log.mockRestore(); }
+});
