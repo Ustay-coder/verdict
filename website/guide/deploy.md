@@ -52,4 +52,4 @@ The Node server uses a built-in in-process queue; it is not durable across proce
 
 Send `async: true` to enqueue and poll the returned URL. Transient ingestion/provider errors retry with backoff; exhausted jobs become `failed` with dead-letter information. `POST /v1/evaluations/:id/retry` resets attempts for failed work. Terminal webhooks fire after completion or exhausted retries.
 
-For signed webhooks set `VERDICT_WEBHOOK_SECRET`; verify the `verdict-signature: sha256=<hmac>` header against the raw body. See [architecture](https://github.com/Ustay-coder/verdict/blob/main/docs/ARCHITECTURE.md) for operational details.
+For signed webhooks set `VERDICT_WEBHOOK_SECRET`; verify the `verdict-signature: sha256=<hmac>` header against the raw body. A webhook is sent once; a delivery that fails is logged with the evaluation ID, and the evaluation stays available at `GET /v1/evaluations/:id`. See [architecture](https://github.com/Ustay-coder/verdict/blob/main/docs/ARCHITECTURE.md) for operational details.
